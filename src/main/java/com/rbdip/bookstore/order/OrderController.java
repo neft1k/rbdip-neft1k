@@ -32,7 +32,7 @@ public class OrderController {
 
     @GetMapping("/orders")
     public List<Map<String, Object>> listOrders() {
-        List<Order> orders = orderRepository.findAll();
+        List<Order> orders = orderRepository.findAllWithCustomer();
         return orders.stream()
                 .map(order -> {
                     // N+1: отдельный запрос на позиции для каждого заказа вместо
