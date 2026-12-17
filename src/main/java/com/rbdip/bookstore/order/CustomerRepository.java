@@ -16,13 +16,21 @@ class CustomerRepository {
     }
 
     Customer findOrCreate(String fullName, String address, String phone) {
-        Long id = jdbcTemplate.queryForObject("""
-                INSERT INTO customers (full_name, address, phone)
-                VALUES (?, ?, ?)
-                ON CONFLICT ON CONSTRAINT customers_contact_key
-                DO UPDATE SET full_name = EXCLUDED.full_name
+        Long id = jdbcTemplate.query("""
+                INSERT INTO customers (first_name, last_name, address, phone)
+                SELECT first_name, last_name, ?, ? FROM split_customer_name(?)
+                ON CONFLICT DO NOTHING
                 RETURNING id
-                """, Long.class, fullName, address, phone);
+                """, result -> result.next() ? result.getLong("id") : null, address, phone, fullName);
+        if (id == null) {
+            id = jdbcTemplate.queryForObject("""
+                    SELECT c.id
+                    FROM customers c
+                    JOIN split_customer_name(?) AS names USING (first_name, last_name)
+                    WHERE c.address IS NOT DISTINCT FROM ?
+                      AND c.phone IS NOT DISTINCT FROM ?
+                    """, Long.class, fullName, address, phone);
+        }
         return entityManager.getReference(Customer.class, id);
     }
 }
